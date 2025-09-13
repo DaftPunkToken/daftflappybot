@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy Robot</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script> <!-- Telegram Mini App Script -->
+    <style>
+        body { background-color: #181818; text-align: center; margin: 0; }
+        #canvas { border: 1px solid #fff; }
+    </style>
+</head>
+<body>
+    <canvas id="canvas" width="640" height="480"></canvas>
+    <script>
+        // Telegram Mini App Initialisierung
+        const tg = window.Telegram.WebApp;
+        tg.ready(); // Signalisiert, dass die App bereit ist
+        tg.expand(); // Erweitert auf Fullscreen
+
+        // Spiel-Code (angepasster Flappy Bird Clone)
+        (function() {
+            var c = document.getElementById('canvas'),
+                ctx = c.getContext('2d');
+
+            // Assets laden (ersetze URLs bei Bedarf)
+            var bgImg = loadImage('https://raw.githubusercontent.com/giotiskl/Canvas-Bird/master/assets/background.jpg', 640, 480);
+            var playerImg = loadImage('DEINE_LOGO_URL_HIER.png', 64, 64); // Ersetze mit URL deines silbernen Helm-Roboter-Logos (z.B. https://i.ibb.co/xxx/attached_image.png)
+            var enemyUpImg = loadImage('https://raw.githubusercontent.com/giotiskl/Canvas-Bird/master/assets/enemy_up.png', 64, 316);
+            var enemyDownImg = loadImage('https://raw.githubusercontent.com/giotiskl/Canvas-Bird/master/assets/enemy_down.png', 64, 316);
+
+            var pointAudio = new Audio('https://raw.githubusercontent.com/giotiskl/Canvas-Bird/master/assets/point.mp3');
+            var loseAudio = new Audio('https://raw.githubusercontent.com/giotiskl/Canvas-Bird/master/assets/lose.mp3');
+
+            function loadImage(src, width, height) {
+                var img = new Image(width, height);
+                img.src = src;
+                return img;
+            }
+
+            function randomIntFromInterval(min, max) {
+                return Math.floor(Math.random() * (max - min + 1) + min);
+            }
+
+            // Score Counter
+            var scoreCounter = {
+                _score: 0,
+                increaseScore: function() { this._score++; pointAudio.play(); },
+                getScore: function() { return this._score; },
+                reset: function() { this._score = 0; }
+            };
+
+            // Background
+            function Background(x, y, speed, img) {
+                this.x = x || 0; this.y = y || 0; this.img = img || bgImg; this.speed = speed || 1;
+            }
+            Background.prototype.move = function() {
+                this.x -= this.speed;
+                if (this.x <= -this.img.width) this.x = c.width;
+            };
+
+            // Player (Roboter)
+            var player = {
+                velocity: 2, force: 0.15, x: 70, y: 20, width: 64, height: 64,
+                jump: function() { this.velocity = -6; },
+                fall: function() {
+                    if (this.velocity < 8) this.velocity += this.force;
+                    this.y += this.velocity;
+                },
+                hasCollided: function(enemies) {
+                    // Einfache Kollisionslogik (anpassen bei Bedarf)
+                    return this.y > c.height || this.y < 0; // Erweitere für Hindernisse
+                }
+            };
+
+            // Hindernisse (Enemies/Pipes)
+            var enemies = []; // Array für Hindernisse
+            function createEnemy() {
+                var gap = 150; // Lücke zwischen oberen und unteren Pipe
+                var y = randomIntFromInterval(-200, 0);
+                enemies.push({
+                    x: c.width,
+                    y: y,
+                    width: 64,
+                    height: 316,
+                    gap: gap
+                });
+            }
+
+            // 1-Minuten-Timer
+            var gameStartTime = null;
+            var gameDuration = 60 * 1000; // 1 Minute in ms
+            function checkTimer() {
+                if (gameStartTime && Date.now() - gameStartTime > gameDuration) {
+                    GAME_PLAYING = false;
+                    alert('Zeit abgelaufen! Score: ' + scoreCounter.getScore());
+                }
+            }
+
+            // Spiel-Loop
+            var GAME_PLAYING = false;
+            function gameLoop() {
+                ctx.clearRect(0, 0, c.width, c.height);
+                // Background zeichnen und bewegen
+                bg.move(); ctx.drawImage(bg.img, bg.x, bg.y);
+                // Player zeichnen und bewegen
+                player.fall(); ctx.drawImage(playerImg, player.x, player.y);
+                // Hindernisse
+                for (var i = 0; i < enemies.length; i++) {
+                    enemies[i].x -= 2; // Bewegen
+                    // Zeichnen (obere und untere Pipe)
+                    ctx.drawImage(enemyUpImg, enemies[i].x, enemies[i].y);
+                    ctx.drawImage(enemyDownImg, enemies[i].x, enemies[i].y + enemies[i].height + enemies[i].gap);
+                    // Kollision prüfen
+                    if (player.hasCollided(enemies[i])) {
+                        GAME_PLAYING = false;
+                        loseAudio.play();
+                        alert('Game Over! Score: ' + scoreCounter.getScore());
+                    }
+                    // Score erhöhen, wenn passiert
+                    if (enemies[i].x + enemies[i].width < player.x) scoreCounter.increaseScore();
+                }
+                // Timer prüfen
+                checkTimer();
+                if (GAME_PLAYING) requestAnimationFrame(gameLoop);
+            }
+
+            // Events (Tippen für Jump)
+            c.addEventListener('click', function() {
+                if (!GAME_PLAYING) {
+                    GAME_PLAYING = true;
+                    gameStartTime = Date.now();
+                    enemies = []; // Reset
+                    scoreCounter.reset();
+                    createEnemy(); // Erstes Hindernis
+                    gameLoop();
+                }
+                player.jump();
+            });
+
+            // Initialisiere Background
+            var bg = new Background(0, 0, 1, bgImg);
+
+            // Starte mit Start-Text
+            ctx.fillText('Tippe, um zu starten', c.width / 2, c.height / 2);
+        })();
+    </script>
+</body>
+</html>
